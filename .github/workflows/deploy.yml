@@ -1,0 +1,47 @@
+name: Deploy Backend to Azure
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  ACR_NAME: airesumemaker
+  IMAGE_NAME: backend
+  AZURE_WEBAPP_NAME: ai-resume-matcher
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout code
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      # 2. Login to Azure
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # 3. Login to ACR
+      - name: Login to ACR
+        run: az acr login --name $ACR_NAME
+
+      # 4. Build Docker Image
+      - name: Build Docker Image
+        run: |
+          docker build -t $ACR_NAME.azurecr.io/$IMAGE_NAME:latest .
+
+      # 5. Push to ACR
+      - name: Push Docker Image
+        run: |
+          docker push $ACR_NAME.azurecr.io/$IMAGE_NAME:latest
+
+      # 6. Deploy to Azure App Service
+      - name: Deploy to Web App
+        uses: azure/webapps-deploy@v2
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          images: ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest
